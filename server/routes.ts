@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { validateAdminBootstrapInput } from "./admin-bootstrap";
 import { 
   insertServiceSchema, insertProjectSchema, insertCvDataSchema, 
   insertContactInfoSchema, insertContactMessageSchema, insertSiteSettingSchema,
@@ -130,41 +131,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Admin Authentication
   
-  // Special initialization endpoint for production deployments
+  // Initialize the first admin user with credentials supplied by the operator.
   app.post("/api/init-admin", async (req, res) => {
     try {
-      // Check if any admin user exists
       const existingAdmins = await storage.getAllAdminUsers();
-      
       if (existingAdmins.length > 0) {
-        return res.status(409).json({ 
+        return res.status(409).json({
           message: "Admin user already exists. Use /api/admin/login to sign in.",
-          loginEndpoint: "/api/admin/login",
-          defaultCredentials: {
-            username: "admin",
-            password: "admin123"
-          }
+          loginEndpoint: "/api/admin/login"
         });
       }
 
-      // Create the default admin user if none exists
-      const hashedPassword = await bcrypt.hash("admin123", 10);
-      const adminUser = await storage.createAdminUser({
-        username: "admin",
-        password: hashedPassword,
-        email: "admin@alqudimi.com"
-      });
-
+      const validation = validateAdminBootstrapInput(req.body);
+      if (!validation.valid) {
+        return res.status(400).json({ message: validation.message });
+      }
+      const { username, password, email } = validation.value;
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const adminUser = await storage.createAdminUser({ username, password: hashedPassword, email });
       res.json({
-        message: "✅ Admin user created successfully! You can now login.",
-        loginEndpoint: "/api/admin/login", 
-        credentials: {
-          username: "admin",
-          password: "admin123"
-        },
-        note: "⚠️ Please change the password after first login for security."
+        message: "Admin user created successfully. You can now sign in.",
+        loginEndpoint: "/api/admin/login",
+        username: adminUser.username,
+        email: adminUser.email
       });
-
     } catch (error) {
       console.error("Init admin error:", error);
       res.status(500).json({ message: "Failed to initialize admin user" });
@@ -768,24 +758,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Initialize admin user with custom or default credentials
+  // Initialize admin user with operator-supplied credentials
   app.post("/api/admin/init", async (req, res) => {
     try {
-      // Get custom credentials from request body or use defaults
-      const { username = "admin", password = "admin123", email = "admin@alqudimitech.com" } = req.body;
-      
-      // Validate input
-      if (!username || !password || !email) {
-        return res.status(400).json({ message: "Username, password, and email are required" });
+      const validation = validateAdminBootstrapInput(req.body);
+      if (!validation.valid) {
+        return res.status(400).json({ message: validation.message });
       }
-      
+      const { username, password, email } = validation.value;
+
       // Check if admin user with this username already exists
       const existingUser = await storage.getAdminUserByUsername(username);
       if (existingUser) {
         return res.status(400).json({ message: `Admin user '${username}' already exists` });
       }
 
-      // Create admin user with provided or default credentials
+      // Create admin user with operator-supplied credentials
       const hashedPassword = await bcrypt.hash(password, 10);
       const adminUser = await storage.createAdminUser({
         username,
