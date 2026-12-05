@@ -2,8 +2,6 @@ import { Pool, neonConfig } from '@neondatabase/serverless';
 import { drizzle } from 'drizzle-orm/neon-serverless';
 import ws from "ws";
 import * as schema from "@shared/schema";
-import bcrypt from "bcrypt";
-
 neonConfig.webSocketConstructor = ws;
 
 let db: ReturnType<typeof drizzle> | null = null;
@@ -84,14 +82,6 @@ async function seedDefaultData(): Promise<void> {
 
     console.log('🌱 Seeding initial data...');
 
-    // Create admin user
-    const hashedPassword = await bcrypt.hash("admin123", 10);
-    await db.insert(schema.adminUsers).values({
-      username: "admin",
-      password: hashedPassword,
-      email: "admin@alqudimi.com"
-    });
-    
     // Create default services
     await db.insert(schema.services).values([
       {

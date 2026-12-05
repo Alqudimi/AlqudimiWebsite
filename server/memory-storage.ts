@@ -8,8 +8,6 @@ import {
 } from "@shared/schema";
 import { IStorage } from "./storage";
 import { nanoid } from "nanoid";
-import bcrypt from "bcrypt";
-
 /**
  * In-memory storage implementation as fallback when database is not available
  */
@@ -41,16 +39,6 @@ export class MemoryStorage implements IStorage {
     try {
       console.log('🔄 Initializing memory storage with default data...');
       
-      // Create default admin user
-      const hashedPassword = await bcrypt.hash("admin123", 10);
-      this.adminUsers.push({
-        id: nanoid(),
-        username: "admin",
-        password: hashedPassword,
-        email: "admin@alqudimi.com",
-        createdAt: new Date()
-      });
-
       // Default services
       this.services.push(
         {

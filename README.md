@@ -35,6 +35,18 @@ npm run db:push
 
 Review `drizzle.config.ts`, `server/db.ts`, `server/db-improved.ts`, and `shared/schema.ts` before applying schema changes to a real database. Keep credentials in environment variables and never commit `.env` files.
 
+## First administrator setup
+
+The application does not create a default administrator or expose a default password. On a fresh deployment, send a single request to `/api/init-admin` with operator-selected credentials, for example:
+
+```bash
+curl -X POST http://localhost:5000/api/init-admin \\
+  -H 'Content-Type: application/json' \\
+  -d '{"username":"site-owner","password":"use-a-unique-password","email":"owner@example.com"}'
+```
+
+Passwords must contain at least 12 characters. Once an administrator exists, the endpoint returns `409` and administrators must use `/api/admin/login`; do not place real credentials in shell history, documentation, or source control.
+
 ## Repository layout
 
 | Path | Responsibility |
